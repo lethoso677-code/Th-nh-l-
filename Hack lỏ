@@ -1,0 +1,186 @@
+-- Basic Blox Fruits Script 2025-2026 (January style)
+-- For private servers / low ban-risk alt accounts
+-- Use at your own risk - most public servers detect heavy auto farm now
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Settings (you can change these)
+local SETTINGS = {
+    AutoFarm       = false,
+    AutoStats      = false,
+    StatToAdd      = "Melee",       -- "Melee", "Defense", "Sword", "Gun", "Blox Fruit"
+    PointsPerClick = 1,
+    AttackDistance = 35,
+    AntiAFK        = true,
+    SimpleESP      = false,
+}
+
+-- Simple notification function
+local function Notify(title, text)
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = title or "Script",
+        Text = text or "",
+        Duration = 4
+    })
+end
+
+-- ======================
+--   ANTI-AFK
+-- ======================
+if SETTINGS.AntiAFK then
+    spawn(function()
+        while true do
+            if SETTINGS.AntiAFK then
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end
+            wait(300 + math.random(-60,60)) -- every ~4–6 minutes
+        end
+    end)
+end
+
+-- ======================
+--   SIMPLE NAME ESP
+-- ======================
+local function createESP(plr)
+    if plr == LocalPlayer then return end
+    if not plr.Character then return end
+    
+    local head = plr.Character:FindFirstChild("Head")
+    if not head then return end
+    
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "NameESP"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 100, 0, 30)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = head
+    
+    local text = Instance.new("TextLabel")
+    text.Size = UDim2.new(1,0,1,0)
+    text.BackgroundTransparency = 1
+    text.Text = plr.Name
+    text.TextColor3 = Color3.fromRGB(255, 80, 80)
+    text.TextStrokeTransparency = 0.4
+    text.TextScaled = true
+    text.Font = Enum.Font.SourceSansBold
+    text.Parent = billboard
+end
+
+if SETTINGS.SimpleESP then
+    for _, plr in ipairs(Players:GetPlayers()) do
+        spawn(function() createESP(plr) end)
+    end
+    Players.PlayerAdded:Connect(function(plr)
+        plr.CharacterAdded:Connect(function()
+            wait(1)
+            createESP(plr)
+        end)
+    end)
+end
+
+-- ======================
+--   AUTO ADD STATS
+-- ======================
+spawn(function()
+    while true do
+        if SETTINGS.AutoStats then
+            pcall(function()
+                ReplicatedStorage.Remotes.CommF_:InvokeServer("AddPoint", SETTINGS.StatToAdd, SETTINGS.PointsPerClick)
+            end)
+        end
+        wait(0.4 + math.random(0,3)/10)
+    end
+end)
+
+-- ======================
+--   VERY BASIC AUTO FARM (closest enemy)
+-- ======================
+local function getClosestEnemy()
+    local closest, dist = nil, math.huge
+    
+    for _, enemy in pairs(workspace.Enemies:GetChildren()) do
+        if enemy:IsA("Model") and enemy:FindFirstChild("Humanoid") and enemy.Humanoid.Health > 0 then
+            local hrp = enemy:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local d = (LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).Magnitude
+                if d < dist and d < SETTINGS.AttackDistance * 2 then
+                    closest = enemy
+                    dist = d
+                end
+            end
+        end
+    end
+    
+    return closest
+end
+
+spawn(function()
+    while true do
+        if SETTINGS.AutoFarm then
+            pcall(function()
+                local char = LocalPlayer.Character
+                if not char or not char:FindFirstChild("HumanoidRootPart") then
+                    wait(1) return
+                end
+                
+                local target = getClosestEnemy()
+                
+                if target and target:FindFirstChild("HumanoidRootPart") then
+                    -- teleport near enemy (very detectable - use with caution)
+                    char.HumanoidRootPart.CFrame = target.HumanoidRootPart.CFrame * CFrame.new(0, 5, -8)
+                    
+                    -- face enemy
+                    char.HumanoidRootPart.CFrame = CFrame.lookAt(
+                        char.HumanoidRootPart.Position,
+                        target.HumanoidRootPart.Position
+                    )
+                    
+                    -- attack (click + skill if you want)
+                    VirtualUser:ClickButton1(Vector2.new(999,999))
+                end
+            end)
+        end
+        
+        wait(0.13) -- ~7-8 attacks per second
+    end
+end)
+
+-- ======================
+--   Simple Toggle GUI (press Insert to open/close)
+-- ======================
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("Thịnh lọ Đế"
+, "DarkTheme")
+
+local Tab = Window:NewTab("Main")
+local Section = Tab:NewSection("Toggles")
+
+Section:NewToggle("Auto Farm (closest)", "", function(v)
+    SETTINGS.AutoFarm = v
+    Notify("Auto Farm", v and "Enabled" or "Disabled")
+end)
+
+Section:NewToggle("Auto Stats", "", function(v)
+    SETTINGS.AutoStats = v
+    Notify("Auto Stats", v and "Enabled" or "Disabled")
+end)
+
+Section:NewDropdown("Stat Type", "", {"Melee","Defense","Sword","Gun","Blox Fruit"}, function(v)
+    SETTINGS.StatToAdd = v
+    Notify("Stat", "Now adding: " .. v)
+end)
+
+Section:NewToggle("Name ESP", "", function(v)
+    SETTINGS.SimpleESP = v
+    Notify("ESP", v and "Enabled" or "Disabled")
+end)
+
+Notify("Loaded", "Basic Blox Fruits script loaded\nPress Insert to open menu")
+
+print("[Basic BF] Script loaded - use responsibly")
